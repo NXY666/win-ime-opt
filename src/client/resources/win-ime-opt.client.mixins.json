@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "org.nxy.winimeopt.mixin.client",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"KeyboardHandlerMixin",
+		"MinecraftMixin",
+		"accessors.EditBoxAccessor",
+		"accessors.MultiLineEditBoxAccessor",
+		"accessors.MultilineStringViewAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "win-ime-opt",
+	"version": "${version}",
+	"name": "win-ime-opt",
+	"description": "",
+	"authors": [],
+	"contact": {},
+	"license": "AGPL-3.0",
+	"icon": "assets/win-ime-opt/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"org.nxy.winimeopt.client.WinImeOptClient"
+		],
+		"main": [
+			"org.nxy.winimeopt.WinImeOpt"
+		]
+	},
+	"mixins": [
+		"win-ime-opt.mixins.json",
+		{
+			"config": "win-ime-opt.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "${minecraft_version}"
+	}
+}

@@ -1,0 +1,7 @@
+run/
+build/
+.idea/
+!.idea/runConfigurations/
+!.idea/runConfigurations/**
+/.gradle/
+/.vscode/
