@@ -27,8 +27,6 @@ public final class ImeManager {
 
 	private static final Logger imeLog = LoggerFactory.getLogger(ImeManager.class);
 
-	private static boolean lastImeEnabled = true;
-
 	/**
 	 * 强制模式标志：true 表示用户手动强制设置了 IME 状态
 	 */
@@ -40,32 +38,47 @@ public final class ImeManager {
 	 * 每 tick 更新 IME 状态
 	 */
 	public static void tick(Minecraft client) {
-		boolean shouldEnable;
+		boolean hasScreen = client.screen != null;
 
-		if (client.screen == null) {
-			shouldEnable = false;
-		} else {
+		boolean shouldEnable = false;
+
+		if (hasScreen) {
 			var focused = client.screen.getFocused();
+			client.screen.children();
 			shouldEnable = focused != null && shouldEnableIme(focused);
 		}
 
-		if (shouldEnable == lastImeEnabled && forceMode) {
+		boolean isEnabled = WinImeUtils.hasImeContext(client);
+
+		// 如果当前无 screen，强制关闭
+		if (!hasScreen && forceMode) {
+			imeLog.info("当前无 Screen，IME 强制模式已禁用");
 			forceMode = false;
 		}
 
-		// IME 开关状态变化
-		if (shouldEnable != lastImeEnabled && !forceMode) {
-			imeLog.info("IME 状态变更：{} -> {}", lastImeEnabled ? "已启用" : "已禁用", shouldEnable ? "已启用" : "已禁用");
+		// 如果状态已经一致，则取消强制模式
+		if (shouldEnable == isEnabled && forceMode) {
+			imeLog.info("启用状态不再冲突，IME 强制模式已禁用");
+			forceMode = false;
+		}
+
+		// 状态变更
+		if (!forceMode && shouldEnable != isEnabled) {
+			imeLog.info("IME 状态变更：{} -> {}",
+			            isEnabled ? "已启用" : "已禁用",
+			            shouldEnable ? "已启用" : "已禁用");
+
 			if (shouldEnable) {
 				enableIme(client);
 			} else {
 				disableIme(client);
 			}
-			lastImeEnabled = shouldEnable;
+
+			isEnabled = shouldEnable; // 同步状态
 		}
 
-		// 只要 IME 处于启用状态，每 tick 更新位置
-		if (lastImeEnabled) {
+		// 仅在启用时更新
+		if (isEnabled) {
 			updateImeDetail(client);
 		}
 	}
@@ -74,14 +87,11 @@ public final class ImeManager {
 	 * 切换 IME 状态（启用 <-> 禁用）
 	 */
 	public static void toggleImeState(Minecraft client) {
-		// 获取当前状态
-		boolean currentState = lastImeEnabled;
-
 		// 切换到相反状态
-		boolean newState = !currentState;
+		boolean newState = !WinImeUtils.getImeOpenStatus(client);
 
-		// 设置强制模式
-		forceMode = true;
+		// 切换强制模式
+		forceMode = !forceMode;
 
 		// 执行切换
 		if (newState) {
@@ -91,8 +101,6 @@ public final class ImeManager {
 			disableIme(client);
 			imeLog.info("强制禁用 IME");
 		}
-
-		lastImeEnabled = newState;
 	}
 
 	private static void enableIme(Minecraft client) {

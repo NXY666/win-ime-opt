@@ -29,15 +29,15 @@ public abstract class KeyboardHandlerMixin {
 		// 只处理当前窗口
 		if (windowHandle != this.minecraft.getWindow().handle()) return;
 
-		if (minecraft.screen == null) {
+		if (this.minecraft.screen == null) {
 			return;
 		}
 
 		// GLFW_PRESS = 1
 		if (action == GLFW.GLFW_PRESS
 			&& keyEvent.key() == GLFW.GLFW_KEY_SPACE
-			&& keyEvent.hasControlDown()) {
-
+			&& keyEvent.hasControlDown()
+		) {
 			try {
 				// 强制切换 IME 状态
 				ImeManager.toggleImeState(this.minecraft);

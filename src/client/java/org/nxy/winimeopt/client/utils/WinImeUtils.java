@@ -9,9 +9,13 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.nxy.winimeopt.client.jna.COMPOSITIONFORM;
 import org.nxy.winimeopt.client.jna.LOGFONTW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @SuppressWarnings("SpellCheckingInspection")
 public final class WinImeUtils {
+	private static final Logger log = LoggerFactory.getLogger(WinImeUtils.class);
+
 	/**
 	 * 保存原始 IME Context（窗口级，必须和 HWND 配对）
 	 */
@@ -25,17 +29,16 @@ public final class WinImeUtils {
 	public static void disableIme(Minecraft client) {
 		WinDef.HWND hwnd = getClientWindowHandle(client);
 
-		// 第一次禁用时保存原始 HIMC（ImmAssociateContext 会返回旧 HIMC）
-		if (savedHimc == null) {
-			savedHimc = Imm32.INSTANCE.ImmAssociateContext(hwnd, null);
-		} else {
-			Imm32.INSTANCE.ImmAssociateContext(hwnd, null);
+		if (!hasImeContext(client)) {
+			log.warn("IME 已经是禁用状态，无需禁用");
+			return;
 		}
 
-		// ② 兜底关闭
 		if (savedHimc != null) {
-			Imm32.INSTANCE.ImmSetOpenStatus(savedHimc, false);
+			log.warn("HIMC 已缓存，可能有问题");
 		}
+
+		savedHimc = Imm32.INSTANCE.ImmAssociateContext(hwnd, null);
 	}
 
 	/**
@@ -44,15 +47,26 @@ public final class WinImeUtils {
 	public static void enableIme(Minecraft client) {
 		WinDef.HWND hwnd = getClientWindowHandle(client);
 
-		if (savedHimc == null) {
+		if (hasImeContext(client)) {
+			log.warn("IME 已经是开启状态，无需启用");
+			if (savedHimc != null) {
+				log.warn("但 HIMC 缓存未清理，可能有问题");
+			}
 			return;
 		}
 
-		// ① 重新绑定 IME Context
-		Imm32.INSTANCE.ImmAssociateContext(hwnd, savedHimc);
+		if (savedHimc == null) {
+			log.warn("HIMC 缓存丢失{}", savedHimc);
+			var tmp = Imm32.INSTANCE.ImmGetContext(hwnd);
+			log.warn("尝试重新获取 HIMC：{}", tmp);
+			Imm32.INSTANCE.ImmReleaseContext(hwnd, tmp);
+			return;
+		}
+
+		savedHimc = Imm32.INSTANCE.ImmAssociateContext(hwnd, savedHimc);
 
 		// ② 打开 IME
-		Imm32.INSTANCE.ImmSetOpenStatus(savedHimc, true);
+		// Imm32.INSTANCE.ImmSetOpenStatus(himc, true);
 	}
 
 	/**
@@ -60,10 +74,29 @@ public final class WinImeUtils {
 	 */
 	public static boolean getImeOpenStatus(Minecraft client) {
 		WinDef.HWND hwnd = getClientWindowHandle(client);
-		if (savedHimc == null) {
-			savedHimc = Imm32.INSTANCE.ImmGetContext(hwnd);
+
+		var himc = Imm32.INSTANCE.ImmGetContext(hwnd);
+		if (himc == null) {
+			return false;
 		}
-		return (savedHimc != null) && Imm32.INSTANCE.ImmGetOpenStatus(savedHimc);
+
+		try {
+			return Imm32.INSTANCE.ImmGetOpenStatus(himc);
+		} finally {
+			Imm32.INSTANCE.ImmReleaseContext(hwnd, himc);
+		}
+	}
+
+	public static boolean hasImeContext(Minecraft client) {
+		WinDef.HWND hwnd = getClientWindowHandle(client);
+
+		var himc = Imm32.INSTANCE.ImmGetContext(hwnd);
+		if (himc == null) {
+			return false;
+		}
+
+		Imm32.INSTANCE.ImmReleaseContext(hwnd, himc);
+		return true;
 	}
 
 	private static WinDef.HWND getClientWindowHandle(Minecraft client) {
